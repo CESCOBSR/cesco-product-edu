@@ -161,8 +161,7 @@
       </div>
       <div class="icon-btn" onclick="goAdmin()">⚙</div>
     </div>
-    <div class="section-label">신상품 · 카드뉴스</div>
-    <div class="grid" id="grid"></div>
+    <div id="categorySections"></div>
   </div>
 
   <!-- VIEWER -->
@@ -294,30 +293,44 @@ function showScreen(id){
 window.goHome = function(){ renderGrid(); showScreen('home'); };
 window.goAdmin = function(){ resetForm(); renderAdminList(); showScreen('admin'); };
 
+function cardHtml(p){
+  const cover = p.cover || (p.slides && p.slides[0] && p.slides[0].image) || '';
+  const bg = cover ? `background-image:url('${cover.replace(/'/g,"\\'")}')` : `background: linear-gradient(160deg, #232b33, #14181d)`;
+  const slideCount = (p.slides || []).length;
+  return `
+    <div class="card" onclick="openViewer('${p.id}')">
+      <div class="cover" style="${bg}"></div>
+      <div class="shade"></div>
+      <div class="slidecount">${slideCount}장</div>
+      <div class="meta">
+        <div class="cat">${escapeHtml(p.category||'')}</div>
+        <div class="name">${escapeHtml(p.title)}</div>
+      </div>
+    </div>`;
+}
+
 function renderGrid(){
-  const grid = document.getElementById('grid');
+  const container = document.getElementById('categorySections');
   if(products.length === 0){
-    grid.innerHTML = '';
-    grid.parentElement.querySelector('.empty')?.remove();
-    grid.insertAdjacentHTML('afterend', connectedOnce ? '<div class="empty">아직 등록된 상품이 없습니다.<br>⚙ 버튼을 눌러 첫 상품을 등록해보세요.</div>' : '');
+    container.innerHTML = connectedOnce
+      ? '<div class="empty">아직 등록된 상품이 없습니다.<br>⚙ 버튼을 눌러 첫 상품을 등록해보세요.</div>'
+      : '';
     return;
   }
-  grid.parentElement.querySelector('.empty')?.remove();
-  grid.innerHTML = products.map(p => {
-    const cover = p.cover || (p.slides && p.slides[0] && p.slides[0].image) || '';
-    const bg = cover ? `background-image:url('${cover.replace(/'/g,"\\'")}')` : `background: linear-gradient(160deg, #232b33, #14181d)`;
-    const slideCount = (p.slides || []).length;
-    return `
-      <div class="card" onclick="openViewer('${p.id}')">
-        <div class="cover" style="${bg}"></div>
-        <div class="shade"></div>
-        <div class="slidecount">${slideCount}장</div>
-        <div class="meta">
-          <div class="cat">${escapeHtml(p.category||'')}</div>
-          <div class="name">${escapeHtml(p.title)}</div>
-        </div>
-      </div>`;
-  }).join('');
+
+  // group by category, preserving first-seen order; blank category -> "기타"
+  const order = [];
+  const groups = {};
+  products.forEach(p => {
+    const cat = (p.category || '').trim() || '기타';
+    if(!groups[cat]){ groups[cat] = []; order.push(cat); }
+    groups[cat].push(p);
+  });
+
+  container.innerHTML = order.map(cat => `
+    <div class="section-label">${escapeHtml(cat)}</div>
+    <div class="grid">${groups[cat].map(cardHtml).join('')}</div>
+  `).join('');
 }
 
 /* ---------- VIEWER ---------- */
